@@ -27,13 +27,18 @@
             <option value="15">15 QR codes per second</option>
           </select>
         </label>
-        <button>Create GIF</button>
+        <button>Show QR codes</button>
+        <button id="send-create-gif" type="button">Create GIF instead</button>
       </form>
       <p id="send-status" role="status"></p>
       <progress id="send-progress" hidden></progress>
       <section id="send-result" hidden>
-        <img id="send-gif" alt="Animated QR codes carrying the file" />
+        <div id="send-stage">
+          <canvas id="send-live" role="img" aria-label="Changing QR codes carrying the file"></canvas>
+          <img id="send-gif" alt="Animated QR codes carrying the file" />
+        </div>
         <p>
+          <button id="send-stop" type="button">Stop</button>
           <button id="send-fullscreen" type="button">Full screen</button>
           <a id="send-download" class="button">Download GIF</a>
         </p>

@@ -2,7 +2,7 @@
 
 Transfer files between devices using QR codes, with no network or other connection between them.
 
-The sender turns a file into an animated GIF of QR codes. The reader scans the GIF from another screen with a camera and rebuilds the file.
+The sender shows a file as a stream of changing QR codes, or as an animated GIF of them. The reader scans them from another screen with a camera and rebuilds the file.
 
 ## Run
 
@@ -20,5 +20,7 @@ Open the printed HTTPS address on each device and accept the certificate warning
 ```sh
 npm test
 ```
+
+`npm run benchmark` compares transfer times, see [`benchmark/`](benchmark/README.md).
 
 The frame format is described in [`src/protocol.js`](src/protocol.js).
