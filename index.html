@@ -61,6 +61,11 @@
       <progress id="receive-progress" value="0" hidden></progress>
       <video id="receive-video" playsinline muted hidden></video>
       <p id="receive-result" hidden><a id="receive-download" class="button">Save file</a></p>
+      <section id="receive-timeline" hidden>
+        <h2>Scan over time</h2>
+        <div id="receive-charts" tabindex="0"></div>
+        <p><a id="receive-csv" class="button" download="qrft-scan.csv">Download measurements</a></p>
+      </section>
     </main>
 
     <script type="module" src="/src/main.js"></script>

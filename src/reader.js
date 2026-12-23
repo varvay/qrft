@@ -1,6 +1,8 @@
+import { clearSelection, drawTimeline } from './chart.js';
 import DecodeWorker from './decode.worker.js?worker&inline';
 import { MissCounter, Receiver } from './protocol.js';
 import { ScanStats } from './scan-stats.js';
+import { Timeline } from './timeline.js';
 import { $, formatSize, formatTime, keepScreenOn } from './util.js';
 
 // Each worker copies and reads one camera image at a time. Copying is the slow part on phones.
@@ -10,6 +12,8 @@ const video = $('receive-video');
 
 let session = null; // the camera, workers and frames of the running transfer
 let fileUrl = null;
+let timeline = null; // of the running or the last transfer
+let csvUrl = null;
 
 $('receive-start').addEventListener('click', start);
 $('receive-stop').addEventListener('click', stopCamera);
@@ -20,12 +24,15 @@ async function start() {
   fileUrl = null;
   $('receive-result').hidden = true;
   $('receive-details').hidden = true;
+  $('receive-timeline').hidden = true;
   $('receive-start').hidden = true;
   $('receive-stop').hidden = false;
   setStatus('Starting the camera…');
 
-  const current = { receiver: new Receiver(), misses: new MissCounter(), stats: new ScanStats(), startedAt: 0, images: 0, workers: [], stream: null, wakeLock: null };
+  const current = { receiver: new Receiver(), misses: new MissCounter(), stats: new ScanStats(), startedAt: 0, images: 0, workers: [], stream: null, wakeLock: null, timer: 0 };
   session = current;
+  timeline = new Timeline();
+  clearSelection();
   try {
     if (!navigator.mediaDevices) throw new Error('open this page over HTTPS or on localhost');
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -64,11 +71,39 @@ async function start() {
     };
     current.workers.push(worker);
   }
+  current.timer = setInterval(() => record(current), 1000);
   nextVideoFrame(current);
 }
 
+/** Adds the current totals to the timeline, and redraws it every few seconds. */
+function record({ receiver, misses, stats, startedAt }) {
+  if (!startedAt) return;
+  const seconds = (performance.now() - startedAt) / 1000;
+  timeline.add({ seconds, received: receiver.received, caught: misses.caught, shown: misses.shown, ...stats.totals() });
+  if (Math.round(seconds) % 5 === 0) showTimeline();
+}
+
+function showTimeline() {
+  $('receive-timeline').hidden = false;
+  drawTimeline($('receive-charts'), timeline);
+}
+
+$('receive-csv').addEventListener('click', () => {
+  if (csvUrl) URL.revokeObjectURL(csvUrl);
+  csvUrl = URL.createObjectURL(new Blob([timeline.csv()], { type: 'text/csv' }));
+  $('receive-csv').href = csvUrl;
+});
+
+// Turning the phone changes the width.
+addEventListener('resize', () => {
+  if (!$('receive-timeline').hidden) showTimeline();
+});
+
 export function stopCamera() {
   if (!session) return;
+  clearInterval(session.timer);
+  record(session);
+  if (session.startedAt) showTimeline();
   session.stream?.getTracks().forEach((track) => track.stop());
   session.workers.forEach((worker) => worker.terminate());
   session.wakeLock?.release();
