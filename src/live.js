@@ -1,7 +1,7 @@
 import { QR_SIZE } from './qr.js';
 
 const GAP = 4; // modules around and between the codes
-const BUFFER = 45; // screens; at least 3 seconds
+const BUFFER = 60; // screens; at least 3 seconds
 const REFILL = 15; // screens
 
 /** Shows grids of QR codes on a canvas, one pixel per module, as they come from the worker. */
