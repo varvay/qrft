@@ -9,8 +9,8 @@ import { photograph } from './camera.js';
 import { seededRandom } from './random.js';
 
 const IMAGES = 6;
-const LAYOUTS = [[1, 1], [2, 1], [2, 2], [3, 2]]; // columns and rows
-const BLURS = [0, 1, 1.5, 2, 3]; // pixels
+const LAYOUTS = [[1, 1], [2, 1], [3, 2], [4, 2]]; // columns and rows
+const BLURS = [0, 0.5, 1, 1.5, 2, 3]; // pixels
 
 const wasm = new URL('../node_modules/zxing-wasm/dist/reader/zxing_reader.wasm', import.meta.url);
 prepareZXingModule({ overrides: { wasmBinary: readFileSync(wasm).buffer } });

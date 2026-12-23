@@ -2,7 +2,7 @@ import { cameraId, listCameras, openCamera, switchCamera } from './camera.js';
 import { clearSelection, drawTimeline } from './chart.js';
 import DecodeWorker from './decode.worker.js?worker&inline';
 import { cameraSettings, DeviceDiagnostics, deviceFacts, ImageDiagnostics } from './diagnostics.js';
-import { ImagePicker } from './image-picker.js';
+import { ImageCounter, ImagePicker } from './image-picker.js';
 import { MissCounter, Receiver } from './protocol.js';
 import { ScanStats } from './scan-stats.js';
 import { Timeline } from './timeline.js';
@@ -43,6 +43,7 @@ async function start() {
     misses: new MissCounter(),
     stats: new ScanStats(),
     picker: new ImagePicker(),
+    counter: null,
     imageDiagnostics: new ImageDiagnostics(),
     deviceDiagnostics: new DeviceDiagnostics(),
     startedAt: 0,
@@ -65,6 +66,7 @@ async function start() {
     // The person may have left the page while the browser asked for permission.
     if (session !== current) return stream.getTracks().forEach((track) => track.stop());
     current.stream = stream;
+    current.counter = imageCounter(stream);
     video.srcObject = stream;
     await video.play();
   } catch (error) {
@@ -121,6 +123,7 @@ $('receive-camera').addEventListener('change', async ({ target }) => {
     if (session !== current) return stream.getTracks().forEach((track) => track.stop());
     current.stream = stream;
     current.picker = new ImagePicker();
+    current.counter = imageCounter(stream);
     video.srcObject = stream;
     await video.play();
     facts = deviceFacts(stream, WORKERS);
@@ -197,13 +200,15 @@ export function stopCamera() {
   setStatus('');
 }
 
+const imageCounter = (stream) => new ImageCounter(stream.getVideoTracks()[0].getSettings().frameRate || 30);
+
 function nextVideoFrame(current) {
   if (session !== current) return;
   const again = (now, metadata) => {
     // Without metadata (older browsers), this counts screen refreshes instead.
     const count = metadata?.presentedFrames ?? ++current.images;
     current.stats.image(count, now);
-    scan(current, count);
+    scan(current, metadata ? current.counter.next(metadata.captureTime ?? metadata.mediaTime * 1000) : count);
     nextVideoFrame(current);
   };
   if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(again);

@@ -149,9 +149,9 @@ describe('receiver', () => {
 
 test('missed codes are counted', () => {
   const misses = new MissCounter();
-  // 2 and 5 are missed, 4 and 3 arrive swapped, then the GIF starts over after 49.
-  const rest = Array.from({ length: 44 }, (_, i) => i + 6);
+  // 2 and 5 are missed, 4 and 3 arrive swapped, then the GIF starts over after 149.
+  const rest = Array.from({ length: 144 }, (_, i) => i + 6);
   for (const index of [0, 0, 1, 1, 4, 3, 4, ...rest, 0, 1]) misses.add(index);
-  expect(misses.shown).toBe(52);
-  expect(misses.caught).toBe(50);
+  expect(misses.shown).toBe(152);
+  expect(misses.caught).toBe(150);
 });

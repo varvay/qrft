@@ -35,23 +35,23 @@ The file it sends is [`data/random-1mb.bin`](data/random-1mb.bin), made by `node
 
 ## Several codes at once
 
-Measures how many codes the reader finds when 1, 2, 4 or 6 are on screen together.
+Measures how many codes the reader finds when 1, 2, 6 or 8 are on screen together.
 
 ```sh
 npm run benchmark:reading
 ```
 
-It takes about 20 seconds. The camera images are synthesized in [`camera.js`](camera.js): the codes fill 90% of a 1920 x 1080 view, slightly turned and tilted, with weak contrast, noise and a growing blur.
+It takes about 25 seconds. The camera images are synthesized in [`camera.js`](camera.js): the codes fill 90% of a 1920 x 1080 view, slightly turned and tilted, with weak contrast, noise and a growing blur.
 
 ### Results
 
 1920 x 1080 images, 6 for each number
 
-| Codes | Pixels per module | Time per image | Blur 0 px | Blur 1 px | Blur 1.5 px | Blur 2 px | Blur 3 px |
-|---|---|---|---|---|---|---|---|
-| 1 x 1 | 7.8 | 29 ms | 100% | 100% | 100% | 100% | 100% |
-| 2 x 1 | 7.0 | 19 ms | 100% | 100% | 100% | 100% | 25% |
-| 2 x 2 | 4.0 | 26 ms | 100% | 96% | 0% | 0% | 0% |
-| 3 x 2 | 4.0 | 24 ms | 100% | 97% | 0% | 0% | 0% |
+| Codes | Pixels per module | Time per image | Blur 0 px | Blur 0.5 px | Blur 1 px | Blur 1.5 px | Blur 2 px | Blur 3 px |
+|---|---|---|---|---|---|---|---|---|
+| 1 x 1 | 7.8 | 26 ms | 100% | 100% | 100% | 100% | 100% | 100% |
+| 2 x 1 | 7.0 | 23 ms | 100% | 100% | 100% | 100% | 100% | 17% |
+| 3 x 2 | 4.0 | 52 ms | 100% | 100% | 97% | 0% | 0% | 0% |
+| 4 x 2 | 3.5 | 25 ms | 100% | 98% | 90% | 0% | 0% | 0% |
 
-Two codes keep almost the full size of one. Four and six are equally small, because the height of the view limits both, so the sender offers six and not four.
+Two codes keep almost the full size of one. Six and eight are much smaller, so they need a sharp image. Four in a square would be as small as six, because the height of the view limits both, so the sender doesn't offer them.
