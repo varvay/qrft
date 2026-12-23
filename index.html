@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QRFT</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>QRFT</h1>
+      <nav>
+        <a href="#send">Send</a>
+        <a href="#receive">Receive</a>
+      </nav>
+    </header>
+
+    <main id="send" hidden>
+      <form id="send-form">
+        <label>File <input id="send-file" type="file" required /></label>
+        <label>
+          Speed
+          <select id="send-fps">
+            <option value="5">5 QR codes per second</option>
+            <option value="10" selected>10 QR codes per second</option>
+            <option value="15">15 QR codes per second</option>
+          </select>
+        </label>
+        <button>Create GIF</button>
+      </form>
+      <p id="send-status" role="status"></p>
+      <progress id="send-progress" hidden></progress>
+      <section id="send-result" hidden>
+        <img id="send-gif" alt="Animated QR codes carrying the file" />
+        <p>
+          <button id="send-fullscreen" type="button">Full screen</button>
+          <a id="send-download" class="button">Download GIF</a>
+        </p>
+      </section>
+    </main>
+
+    <main id="receive" hidden>
+      <button id="receive-start" type="button">Start camera</button>
+      <button id="receive-stop" type="button" hidden>Stop</button>
+      <p id="receive-status" role="status"></p>
+      <progress id="receive-progress" value="0" hidden></progress>
+      <video id="receive-video" playsinline muted hidden></video>
+      <p id="receive-result" hidden><a id="receive-download" class="button">Save file</a></p>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
