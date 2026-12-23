@@ -1,6 +1,7 @@
 import { prepareZXingModule } from 'zxing-wasm/reader';
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
-import { decodeImage } from './decode.js';
+import { inspectImage } from './decode.js';
+import { describeImage } from './image-stats.js';
 
 // By default the library downloads its wasm from a CDN. Use the bundled copy.
 prepareZXingModule({ overrides: { locateFile: () => wasmUrl } });
@@ -23,14 +24,24 @@ function copyPixels(image) {
   return context.getImageData(0, 0, width, height);
 }
 
-onmessage = async ({ data: image }) => {
+onmessage = async ({ data: { image, reportFailed } }) => {
   try {
     const startedAt = performance.now();
     const pixels = copyPixels(image);
     image.close(); // the camera has only a few buffers, so give this one back early
     const copiedAt = performance.now();
-    const frames = await decodeImage(pixels);
-    postMessage({ frames, copyTime: copiedAt - startedAt, readTime: performance.now() - copiedAt });
+    const { frames, codes } = await inspectImage(pixels, reportFailed);
+    const readAt = performance.now();
+    const picture = describeImage(pixels);
+    postMessage({
+      frames,
+      codes,
+      picture,
+      reportFailed,
+      copyTime: copiedAt - startedAt,
+      readTime: readAt - copiedAt,
+      measureTime: performance.now() - readAt,
+    });
   } catch (error) {
     postMessage({ error: error.message });
   }

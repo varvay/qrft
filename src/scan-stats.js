@@ -10,7 +10,6 @@ export class ScanStats {
   #firstImage = null;
   #lastImage = 0;
   #codes = 0;
-  #moduleSizes = 0;
   #copyTime = 0;
   #readTime = 0;
 
@@ -31,7 +30,6 @@ export class ScanStats {
     this.checked++;
     if (frames.length > 0) this.readable++;
     this.#codes += frames.length;
-    for (const { moduleSize } of frames) this.#moduleSizes += moduleSize;
     this.#copyTime += copyTime;
     this.#readTime += readTime;
     this.#now = now;
@@ -44,7 +42,6 @@ export class ScanStats {
       checked: this.checked,
       readable: this.readable,
       codes: this.#codes,
-      moduleSizes: this.#moduleSizes,
       copyTime: this.#copyTime,
       readTime: this.#readTime,
     };
