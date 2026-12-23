@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { prepareZXingModule } from 'zxing-wasm/reader';
 import { decodeImage } from '../src/decode.js';
 import { encodeGif } from '../src/gif.js';
-import { buildFrame, CHUNK_SIZE, fileFrames, frameCount, parseFrame, Receiver } from '../src/protocol.js';
+import { buildFrame, CHUNK_SIZE, MissCounter, parseFrame, prepareFile, Receiver } from '../src/protocol.js';
 
 const wasm = new URL('../node_modules/zxing-wasm/dist/reader/zxing_reader.wasm', import.meta.url);
 prepareZXingModule({ overrides: { wasmBinary: readFileSync(wasm).buffer } });
@@ -15,7 +15,7 @@ const bytesOf = async (blob) => Buffer.from(await blob.arrayBuffer());
 
 async function framesOf(file) {
   const frames = [];
-  for await (const bytes of fileFrames(file)) frames.push(parseFrame(bytes));
+  for await (const bytes of (await prepareFile(file)).frames()) frames.push(parseFrame(bytes));
   return frames;
 }
 
@@ -34,12 +34,13 @@ describe('file to GIF and back', () => {
   test.each([0, 1, CHUNK_SIZE, CHUNK_SIZE + 1, 20_000])('%i bytes', async (size) => {
     const file = makeFile(size, 'résumé 履歴書.bin');
     const { gif, frames } = await framesInGif(await encodeGif(file, { fps: 10 }));
-    expect(gif.numFrames()).toBe(frameCount(size));
+    expect(gif.numFrames()).toBe((await prepareFile(file)).total);
     expect(gif.loopCount()).toBe(0);
     expect(gif.frameInfo(0).delay).toBe(10);
 
     const receiver = new Receiver();
-    for (const frame of frames) expect(receiver.add(frame)).toBe('new');
+    for (const frame of frames) expect(receiver.add(frame)).toBe(true);
+    expect(receiver.complete).toBe(true);
     const result = await receiver.file();
     expect(await bytesOf(result)).toEqual(await bytesOf(file));
     expect(result.name).toBe(file.name);
@@ -49,7 +50,7 @@ describe('file to GIF and back', () => {
 
 describe('frames', () => {
   test('any changed byte is rejected', () => {
-    const bytes = buildFrame({ id: 1, index: 0, count: 2, payload: new Uint8Array([1, 2, 3]) });
+    const bytes = buildFrame({ id: 1, index: 0, count: 2, payload: new Uint8Array(CHUNK_SIZE) });
     expect(parseFrame(bytes)).not.toBeNull();
     for (let i = 0; i < bytes.length; i++) {
       const damaged = bytes.slice();
@@ -65,14 +66,31 @@ describe('frames', () => {
 });
 
 describe('receiver', () => {
+  // 2,000,000 bytes take more than one block.
+  test.each([100, 5000, 100_000, 2_000_000])('rebuilds %i bytes when a quarter of the codes is missed', async (size) => {
+    const file = makeFile(size);
+    const frames = await framesOf(file);
+    const receiver = new Receiver();
+    let caught = 0;
+    for (let i = 0; !receiver.complete; i++) {
+      expect(i).toBeLessThan(10 * frames.length);
+      if (Math.random() < 0.25) continue;
+      receiver.add(frames[i % frames.length]);
+      caught++;
+    }
+    if (size > 50_000) expect(caught).toBeLessThan(1.15 * receiver.needed + 10);
+    expect(await bytesOf(await receiver.file())).toEqual(await bytesOf(file));
+  });
+
   test('accepts frames in any order, with repeats', async () => {
     const file = makeFile(10_000);
     const frames = (await framesOf(file)).reverse();
     const receiver = new Receiver();
     for (const frame of frames) {
-      expect(receiver.complete).toBe(false);
-      expect(receiver.add(frame)).toBe('new');
-      expect(receiver.add(frame)).toBe('duplicate');
+      receiver.add(frame);
+      const { received } = receiver;
+      receiver.add(frame);
+      expect(receiver.received).toBe(received);
     }
     expect(receiver.complete).toBe(true);
     expect(await bytesOf(await receiver.file())).toEqual(await bytesOf(file));
@@ -83,7 +101,7 @@ describe('receiver', () => {
     const [b] = await framesOf(makeFile(5000));
     const receiver = new Receiver();
     receiver.add(a);
-    expect(receiver.add(b)).toBe('other');
+    expect(receiver.add(b)).toBe(false);
     expect(receiver.received).toBe(1);
   });
 
@@ -94,4 +112,12 @@ describe('receiver', () => {
     frames.forEach((frame) => receiver.add(frame));
     await expect(receiver.file()).rejects.toThrow('does not match');
   });
+});
+
+test('missed codes are counted', () => {
+  const misses = new MissCounter();
+  // 2 and 5 are missed, 4 and 3 arrive swapped, then the GIF starts over.
+  for (const index of [0, 0, 1, 1, 4, 3, 4, 6, 7, 8, 9, 0, 1]) misses.add(index);
+  expect(misses.shown).toBe(12);
+  expect(misses.caught).toBe(10);
 });

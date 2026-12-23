@@ -1,6 +1,6 @@
 import DecodeWorker from './decode.worker.js?worker&inline';
-import { Receiver } from './protocol.js';
-import { $, formatSize, keepScreenOn } from './util.js';
+import { MissCounter, Receiver } from './protocol.js';
+import { $, formatSize, formatTime, keepScreenOn } from './util.js';
 
 const WORKERS = 2;
 const MAX_SIDE = 1080; // pixels; about 8 per QR module when the code fills the view
@@ -24,7 +24,7 @@ async function start() {
   $('receive-stop').hidden = false;
   setStatus('Starting the camera…');
 
-  const current = { receiver: new Receiver(), workers: [], stream: null, wakeLock: null };
+  const current = { receiver: new Receiver(), misses: new MissCounter(), startedAt: 0, workers: [], stream: null, wakeLock: null };
   session = current;
   try {
     if (!navigator.mediaDevices) throw new Error('open this page over HTTPS or on localhost');
@@ -103,22 +103,26 @@ function scan(current) {
 
 function receive(current, frame) {
   if (session !== current || current.receiver.complete) return;
-  const { receiver } = current;
-  const result = receiver.add(frame);
-  if (result === 'other') {
+  const { receiver, misses } = current;
+  if (!receiver.add(frame)) {
     setStatus('These QR codes belong to a different file. Stop and start again to receive that one instead.');
     return;
   }
-  const { received, count, manifest } = receiver;
+  current.startedAt ||= performance.now();
+  misses.add(frame.index);
+  const { received, needed, manifest } = receiver;
   $('receive-progress').hidden = false;
-  $('receive-progress').max = count;
+  $('receive-progress').max = needed;
   $('receive-progress').value = received;
   const name = manifest ? `${manifest.name} (${formatSize(manifest.size)}): ` : '';
-  setStatus(`${name}${received} of ${count} QR codes`);
+  setStatus(`${name}${received} of ${needed} QR codes, ${percent(misses.missed)} missed`);
   if (receiver.complete) finish(current);
 }
 
-async function finish({ receiver }) {
+const percent = (share) => `${Math.round(share * 100)}%`;
+
+async function finish({ receiver, misses, startedAt }) {
+  const time = formatTime((performance.now() - startedAt) / 1000);
   stopCamera();
   $('receive-start').textContent = 'Receive another file';
   setStatus('Checking the file…');
@@ -128,7 +132,7 @@ async function finish({ receiver }) {
     $('receive-download').href = fileUrl;
     $('receive-download').download = file.name;
     $('receive-result').hidden = false;
-    setStatus(`${file.name} (${formatSize(file.size)}) arrived complete and matches the original.`);
+    setStatus(`${file.name} (${formatSize(file.size)}) arrived complete and matches the original. It took ${time}, with ${percent(misses.missed)} of the QR codes missed.`);
   } catch (error) {
     setStatus(`${error.message} Please scan it again.`);
   }
