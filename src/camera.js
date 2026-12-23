@@ -17,19 +17,15 @@ function canFocus(stream) {
  * several back cameras may offer the ultra-wide one first, which is less sharp.
  */
 export async function openCamera() {
-  const remembered = recall();
-  if (remembered) {
-    try {
-      return await openById(remembered);
-    } catch {
-      // unplugged, or the browser has renamed its cameras
-    }
-  }
   const first = await open({ facingMode: 'environment' });
-  if (canFocus(first)) return first;
   const firstId = idOf(first);
-  const others = (await listCameras()).filter(({ id }) => id !== firstId);
-  close(first); // most phones can only open one camera at a time
+  const cameras = await listCameras();
+  // By name, because browsers may give the cameras new ids on every visit.
+  const remembered = cameras.find(({ name }) => name === recall());
+  if (remembered) return remembered.id === firstId ? first : switchTo(first, remembered.id);
+  if (canFocus(first)) return first;
+  const others = cameras.filter(({ id }) => id !== firstId);
+  close(first);
   for (const { id } of others) {
     try {
       const stream = await openById(id);
@@ -44,13 +40,18 @@ export async function openCamera() {
 }
 
 /** Switches to a camera the person picked, and remembers it. */
-export async function switchCamera(stream, id) {
+export async function switchCamera(stream, { id, name }) {
+  const next = await switchTo(stream, id);
+  if (idOf(next) === id) remember(name);
+  return next;
+}
+
+/** Opens another camera, or the previous one again if that fails. */
+async function switchTo(stream, id) {
   const previous = idOf(stream);
-  close(stream);
+  close(stream); // most phones can only open one camera at a time
   try {
-    const next = await openById(id);
-    remember(id);
-    return next;
+    return await openById(id);
   } catch {
     return openById(previous);
   }
@@ -75,9 +76,9 @@ function recall() {
   }
 }
 
-function remember(id) {
+function remember(name) {
   try {
-    localStorage.setItem(REMEMBERED, id);
+    localStorage.setItem(REMEMBERED, name);
   } catch {
     // it is chosen again next time
   }
