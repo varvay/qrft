@@ -71,6 +71,11 @@ progress {
   width: 100%;
 }
 
+#receive-details {
+  color: #595959;
+  font-size: 0.875rem;
+}
+
 #send-gif {
   display: block;
   width: min(100%, 85vh);

@@ -6,8 +6,10 @@ import { decodeImage } from './decode.js';
 prepareZXingModule({ overrides: { locateFile: () => wasmUrl } });
 
 onmessage = async ({ data: image }) => {
+  const startedAt = performance.now();
   try {
-    postMessage({ frame: await decodeImage(image) });
+    const frame = await decodeImage(image);
+    postMessage({ frame, time: performance.now() - startedAt });
   } catch (error) {
     postMessage({ error: error.message });
   }

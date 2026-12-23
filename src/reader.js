@@ -1,5 +1,6 @@
 import DecodeWorker from './decode.worker.js?worker&inline';
 import { MissCounter, Receiver } from './protocol.js';
+import { ScanStats } from './scan-stats.js';
 import { $, formatSize, formatTime, keepScreenOn } from './util.js';
 
 const WORKERS = 2;
@@ -20,11 +21,12 @@ async function start() {
   if (fileUrl) URL.revokeObjectURL(fileUrl);
   fileUrl = null;
   $('receive-result').hidden = true;
+  $('receive-details').hidden = true;
   $('receive-start').hidden = true;
   $('receive-stop').hidden = false;
   setStatus('Starting the camera…');
 
-  const current = { receiver: new Receiver(), misses: new MissCounter(), startedAt: 0, workers: [], stream: null, wakeLock: null };
+  const current = { receiver: new Receiver(), misses: new MissCounter(), stats: new ScanStats(), startedAt: 0, images: 0, workers: [], stream: null, wakeLock: null };
   session = current;
   try {
     if (!navigator.mediaDevices) throw new Error('open this page over HTTPS or on localhost');
@@ -57,7 +59,10 @@ async function start() {
     worker.onmessage = ({ data }) => {
       worker.idle = true;
       if (data.error) fail(current, `The QR reader failed: ${data.error}`);
-      else if (data.frame) receive(current, data.frame);
+      else {
+        current.stats.result(data.frame !== null, data.time, performance.now());
+        if (data.frame) receive(current, data.frame);
+      }
     };
     current.workers.push(worker);
   }
@@ -80,7 +85,9 @@ export function stopCamera() {
 
 function nextVideoFrame(current) {
   if (session !== current) return;
-  const again = () => {
+  const again = (now, metadata) => {
+    // Without metadata (older browsers), this counts screen refreshes instead.
+    current.stats.image(metadata?.presentedFrames ?? ++current.images, now);
     scan(current);
     nextVideoFrame(current);
   };
@@ -92,6 +99,7 @@ function scan(current) {
   const worker = current.workers.find((candidate) => candidate.idle);
   const { videoWidth: width, videoHeight: height } = video;
   if (session !== current || !worker || !width) return;
+  current.size = `${width}×${height}`;
   const crop = Math.min(width, height);
   const side = Math.min(crop, MAX_SIDE);
   if (canvas.width !== side) canvas.width = canvas.height = side;
@@ -116,7 +124,19 @@ function receive(current, frame) {
   $('receive-progress').value = received;
   const name = manifest ? `${manifest.name} (${formatSize(manifest.size)}): ` : '';
   setStatus(`${name}${received} of ${needed} QR codes, ${percent(misses.missed)} missed`);
+  showDetails(current);
   if (receiver.complete) finish(current);
+}
+
+function showDetails({ stats, size }) {
+  const summary = stats.summary();
+  if (!summary) return;
+  const { cameraRate, checkedRate, readableShare, decodeTime } = summary;
+  $('receive-details').textContent =
+    `Camera: ${size}, ${cameraRate.toFixed(0)} images per second. ` +
+    `Checked: ${checkedRate.toFixed(0)} per second, ${decodeTime.toFixed(0)} ms each. ` +
+    `Readable: ${percent(readableShare)}.`;
+  $('receive-details').hidden = false;
 }
 
 const percent = (share) => `${Math.round(share * 100)}%`;
