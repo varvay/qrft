@@ -1,6 +1,8 @@
+import { cameraId, listCameras, openCamera, switchCamera } from './camera.js';
 import { clearSelection, drawTimeline } from './chart.js';
 import DecodeWorker from './decode.worker.js?worker&inline';
 import { cameraSettings, DeviceDiagnostics, deviceFacts, ImageDiagnostics } from './diagnostics.js';
+import { ImagePicker } from './image-picker.js';
 import { MissCounter, Receiver } from './protocol.js';
 import { ScanStats } from './scan-stats.js';
 import { Timeline } from './timeline.js';
@@ -40,6 +42,7 @@ async function start() {
     receiver: new Receiver(),
     misses: new MissCounter(),
     stats: new ScanStats(),
+    picker: new ImagePicker(),
     imageDiagnostics: new ImageDiagnostics(),
     deviceDiagnostics: new DeviceDiagnostics(),
     startedAt: 0,
@@ -58,9 +61,7 @@ async function start() {
   clearSelection();
   try {
     if (!navigator.mediaDevices) throw new Error('open this page over HTTPS or on localhost');
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
-    });
+    const stream = await openCamera();
     // The person may have left the page while the browser asked for permission.
     if (session !== current) return stream.getTracks().forEach((track) => track.stop());
     current.stream = stream;
@@ -77,6 +78,7 @@ async function start() {
   setStatus('Point the camera at the QR codes so they fill the picture. If they are side by side, hold the phone sideways.');
   current.wakeLock = keepScreenOn();
   facts = deviceFacts(current.stream, WORKERS);
+  showCameras(current);
 
   for (let i = 0; i < WORKERS; i++) {
     const worker = new DecodeWorker();
@@ -86,6 +88,7 @@ async function start() {
       worker.idle = true;
       if (data.error) fail(current, `The QR reader failed: ${data.error}`);
       else {
+        current.picker.result(worker.imageCount, data.frames.length);
         current.stats.result(data.frames, data.copyTime, data.readTime, performance.now());
         current.imageDiagnostics.add(data);
         const receivedAt = performance.now();
@@ -99,6 +102,36 @@ async function start() {
   nextVideoFrame(current);
 }
 
+/** Offers the other cameras, if there are any. */
+async function showCameras(current) {
+  const cameras = await listCameras();
+  if (session !== current) return;
+  $('receive-camera').replaceChildren(...cameras.map(({ id, name }) => new Option(name, id)));
+  $('receive-camera').value = cameraId(current.stream);
+  $('receive-camera-choice').hidden = cameras.length < 2;
+}
+
+// The transfer goes on with the codes it already has.
+$('receive-camera').addEventListener('change', async ({ target }) => {
+  const current = session;
+  if (!current) return;
+  target.disabled = true;
+  try {
+    const stream = await switchCamera(current.stream, target.value);
+    if (session !== current) return stream.getTracks().forEach((track) => track.stop());
+    current.stream = stream;
+    current.picker = new ImagePicker();
+    video.srcObject = stream;
+    await video.play();
+    facts = deviceFacts(stream, WORKERS);
+    target.value = cameraId(stream);
+  } catch (error) {
+    fail(current, `The camera is not available: ${error.message}`);
+  } finally {
+    target.disabled = false;
+  }
+});
+
 /** Adds the current totals to the timeline, and redraws it every few seconds. */
 function record(current) {
   const { receiver, misses, stats, startedAt } = current;
@@ -107,6 +140,7 @@ function record(current) {
     'Codes caught': misses.caught,
     'Codes shown': misses.shown,
     'Codes useful': receiver.received,
+    'Images left out as blended': current.picker.skipped,
     'Page time spent storing codes (ms)': current.storeTime,
     ...current.imageDiagnostics.take(),
     ...cameraSettings(current.stream),
@@ -156,6 +190,7 @@ export function stopCamera() {
   session = null;
   video.srcObject = null;
   video.hidden = true;
+  $('receive-camera-choice').hidden = true;
   $('receive-progress').hidden = true;
   $('receive-start').hidden = false;
   $('receive-stop').hidden = true;
@@ -166,19 +201,21 @@ function nextVideoFrame(current) {
   if (session !== current) return;
   const again = (now, metadata) => {
     // Without metadata (older browsers), this counts screen refreshes instead.
-    current.stats.image(metadata?.presentedFrames ?? ++current.images, now);
-    scan(current);
+    const count = metadata?.presentedFrames ?? ++current.images;
+    current.stats.image(count, now);
+    scan(current, count);
     nextVideoFrame(current);
   };
   if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(again);
   else requestAnimationFrame(again);
 }
 
-async function scan(current) {
+async function scan(current, count) {
   const worker = current.workers.find((candidate) => candidate.idle);
-  if (session !== current || !worker || !video.videoWidth) return;
+  if (session !== current || !worker || !video.videoWidth || !current.picker.wants(count)) return;
   current.size = `${video.videoWidth}×${video.videoHeight}`;
   worker.idle = false;
+  worker.imageCount = count;
   try {
     // Both only refer to the image. Its pixels are copied in the worker.
     const image = window.VideoFrame ? new VideoFrame(video) : await createImageBitmap(video);

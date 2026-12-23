@@ -1,0 +1,37 @@
+const SLOTS = 6; // camera images until the pattern repeats: screens last 2, 3 or 6 of them at 30 images per second
+const WEIGHT = 0.2; // of the newest image in a slot's average
+const MIN_IMAGES = 4; // per slot before it can be judged
+const POOR = 0.4; // of the codes in the best slot
+const RETRY_EVERY = 8; // images of a poor slot, to notice when it gets better
+
+/**
+ * Chooses which camera images are worth reading.
+ *
+ * The screen changes every 2, 3 or 6 camera images. When the camera's shutter is open
+ * during a change, the image shows two screens at once and none of its codes can be read.
+ * This then happens to every 2nd, 3rd or 6th image, and slowly shifts, because the two
+ * devices' clocks differ a little. Such images also take the longest to read. Leaving them
+ * out keeps the workers free for the clear ones.
+ */
+export class ImagePicker {
+  skipped = 0;
+  #slots = Array.from({ length: SLOTS }, () => ({ images: 0, codes: 0, passedOver: 0 }));
+
+  /** `count` is the browser's running total of camera images. */
+  wants(count) {
+    const slot = this.#slots[count % SLOTS];
+    const judged = this.#slots.filter(({ images }) => images >= MIN_IMAGES);
+    const best = Math.max(0, ...judged.map(({ codes }) => codes));
+    if (slot.images < MIN_IMAGES || slot.codes >= best * POOR) return true;
+    if (++slot.passedOver % RETRY_EVERY === 0) return true;
+    this.skipped++;
+    return false;
+  }
+
+  /** Tells how many codes were read in the image with this count. */
+  result(count, codes) {
+    const slot = this.#slots[count % SLOTS];
+    slot.images++;
+    slot.codes += (codes - slot.codes) * Math.max(WEIGHT, 1 / slot.images);
+  }
+}
