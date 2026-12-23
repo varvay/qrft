@@ -9,7 +9,8 @@ export class ScanStats {
   #now = 0;
   #firstImage = null;
   #lastImage = 0;
-  #decodeTime = 0;
+  #copyTime = 0;
+  #readTime = 0;
 
   /** `count` is the browser's running total of camera images. */
   image(count, now) {
@@ -20,14 +21,15 @@ export class ScanStats {
   }
 
   /** Counting starts with the first readable image, so aiming the camera is left out. */
-  result(readable, decodeTime, now) {
+  result(readable, copyTime, readTime, now) {
     if (this.#startedAt === null) {
       if (readable) this.#startedAt = this.#now = now;
       return;
     }
     this.checked++;
     if (readable) this.readable++;
-    this.#decodeTime += decodeTime;
+    this.#copyTime += copyTime;
+    this.#readTime += readTime;
     this.#now = now;
   }
 
@@ -39,7 +41,8 @@ export class ScanStats {
       cameraRate: (this.#lastImage - (this.#firstImage ?? 0)) / seconds,
       checkedRate: this.checked / seconds,
       readableShare: this.readable / this.checked,
-      decodeTime: this.#decodeTime / this.checked,
+      copyTime: this.#copyTime / this.checked,
+      readTime: this.#readTime / this.checked,
     };
   }
 }
