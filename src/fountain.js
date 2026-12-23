@@ -36,6 +36,16 @@ function recoveryMask(number, length) {
   return mask;
 }
 
+const READ_AHEAD = 64;
+
+/** Yields read(0) to read(count - 1) in order. Waiting for them one by one would be slow. */
+export async function* readAhead(count, read) {
+  for (let from = 0; from < count; from += READ_AHEAD) {
+    const length = Math.min(READ_AHEAD, count - from);
+    yield* await Promise.all(Array.from({ length }, (_, i) => read(from + i)));
+  }
+}
+
 /**
  * Yields `count` recovery chunks. `readChunk(i)` returns chunk i as a Uint32Array.
  * Works through one block at a time, so only that block is held in memory.
@@ -46,7 +56,8 @@ export async function* recoveryChunks(chunks, count, readChunk) {
   let chunkBytes = 0;
   for (let block = 0; block < blocks; block++) {
     const data = [];
-    for (let i = block; i < chunks; i += blocks) data.push(await readChunk(i));
+    const length = blockLength(chunks, block);
+    for await (const chunk of readAhead(length, (i) => readChunk(block + i * blocks))) data.push(chunk);
     const mixed = [];
     for (let number = block; number < count; number += blocks) {
       const mask = recoveryMask(number, data.length);
@@ -57,11 +68,10 @@ export async function* recoveryChunks(chunks, count, readChunk) {
     chunkBytes = data[0].byteLength;
     finished.push(new Blob(mixed));
   }
-  for (let number = 0; number < count; number++) {
+  yield* readAhead(count, async (number) => {
     const at = Math.floor(number / blocks) * chunkBytes;
-    const bytes = await finished[number % blocks].slice(at, at + chunkBytes).arrayBuffer();
-    yield new Uint8Array(bytes);
-  }
+    return new Uint8Array(await finished[number % blocks].slice(at, at + chunkBytes).arrayBuffer());
+  });
 }
 
 /** Solves one block by Gaussian elimination, one chunk at a time as they arrive. */
