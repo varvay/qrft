@@ -54,3 +54,12 @@ test('counts images that the browser dropped', () => {
   const times = [0, 1, 2, 4, 5, 8].map((image, i) => 5000 + (image * 1000) / 30 + (i % 2) * 6);
   expect(times.map((time) => counter.next(time))).toEqual([0, 1, 2, 4, 5, 8]);
 });
+
+test('keeps the clear images when three images cover two screens', () => {
+  const picker = new ImagePicker();
+  const codesIn = (count) => (count % 3 === 1 ? 0 : 8);
+  show(picker, 0, 60, codesIn);
+  const wanted = show(picker, 60, 660, codesIn);
+  expect(wanted.filter((count) => count % 3 !== 1)).toHaveLength(400);
+  expect(wanted.length).toBeLessThan(430);
+});

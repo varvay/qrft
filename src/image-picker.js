@@ -1,4 +1,4 @@
-const SLOTS = 6; // camera images until the pattern repeats: screens last 2, 3 or 6 of them at 30 images per second
+const SLOTS = 6; // camera images until the pattern repeats: screens last 1.5, 2, 3 or 6 of them at 30 images per second
 const WEIGHT = 0.2; // of the newest image in a slot's average
 const MIN_IMAGES = 3; // per slot before it can be judged
 const POOR = 0.4; // of the codes in the best slot
@@ -8,11 +8,11 @@ const SURPRISES = 2; // poor images in a row from good slots before learning aga
 /**
  * Chooses which camera images are worth reading.
  *
- * The screen changes every 2, 3 or 6 camera images. When the camera's shutter is open
+ * The screen changes every 1.5, 2, 3 or 6 camera images. When the camera's shutter is open
  * during a change, the image shows two screens at once and none of its codes can be read.
- * This then happens to every 2nd, 3rd or 6th image, and slowly shifts, because the two
- * devices' clocks differ a little. Such images also take the longest to read. Leaving them
- * out keeps the workers free for the clear ones.
+ * This then happens in a repeating pattern, such as every 2nd or 3rd image, and slowly
+ * shifts, because the two devices' clocks differ a little. Such images also take the longest
+ * to read. Leaving them out keeps the workers free for the clear ones.
  */
 export class ImagePicker {
   skipped = 0;
