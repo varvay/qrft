@@ -35,6 +35,17 @@ export class ScanStats {
     this.#now = now;
   }
 
+  /** Everything counted so far. */
+  totals() {
+    return {
+      images: this.#lastImage - (this.#firstImage ?? 0),
+      checked: this.checked,
+      readable: this.readable,
+      copyTime: this.#copyTime,
+      readTime: this.#readTime,
+    };
+  }
+
   /** Returns null until there is a second of data. */
   summary() {
     const seconds = (this.#now - this.#startedAt) / 1000;

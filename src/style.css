@@ -113,3 +113,68 @@ progress {
   max-height: 75vh;
   background: #000;
 }
+
+#receive-timeline h2 {
+  margin: 1.5rem 0 0;
+  font-size: 1.125rem;
+}
+
+#receive-charts {
+  touch-action: pan-y;
+  font-size: 0.875rem;
+}
+
+#receive-charts p {
+  margin: 0;
+}
+
+#receive-charts svg {
+  display: block;
+}
+
+.chart-heading,
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.chart-heading {
+  padding-top: 0.5rem;
+}
+
+.chart-value {
+  text-align: right;
+  font-weight: 600;
+}
+
+.chart-time,
+.chart-axis {
+  color: #666;
+}
+
+.chart-axis {
+  padding-left: 36px;
+}
+
+.chart-tick {
+  font-size: 0.75rem;
+  text-anchor: end;
+  fill: #666;
+}
+
+.chart-grid {
+  stroke: #e2e2e2;
+}
+
+.chart-cursor {
+  stroke: #666;
+}
+
+.chart-line {
+  fill: none;
+  stroke: #257de0;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
