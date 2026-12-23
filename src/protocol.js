@@ -10,7 +10,7 @@
 
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { FountainDecoder, recoveryChunks } from './fountain.js';
+import { FountainDecoder, readAhead, recoveryChunks } from './fountain.js';
 
 const MAGIC = 0x51524632; // "QRF2"
 const HEADER_SIZE = 20;
@@ -90,10 +90,10 @@ export async function prepareFile(file) {
     return chunk;
   }
   async function* frames() {
-    for (let index = 0; index < needed; index++) {
-      yield buildFrame({ id, index, count: needed, payload: await readChunk(index) });
+    let index = 0;
+    for await (const payload of readAhead(needed, readChunk)) {
+      yield buildFrame({ id, index: index++, count: needed, payload });
     }
-    let index = needed;
     const readWords = async (i) => new Uint32Array((await readChunk(i)).buffer);
     for await (const payload of recoveryChunks(needed, recovery, readWords)) {
       yield buildFrame({ id, index: index++, count: needed, payload });
