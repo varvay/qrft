@@ -24,3 +24,13 @@ npm test
 `npm run benchmark` compares transfer times and `npm run benchmark:reading` tests several codes at once, see [`benchmark/`](benchmark/README.md).
 
 The frame format is described in [`src/protocol.js`](src/protocol.js).
+
+## License
+
+[MIT](LICENSE). Libraries used by this project keep their own licenses.
+
+## Disclaimer
+
+QRFT is provided as is, without any warranty. You use it at your own risk, and you alone are responsible for what you transfer with it and for following every law, regulation and policy that applies to you, wherever you are.
+
+To the fullest extent the law allows, the authors are not liable for any damage, loss, misuse or unlawful use of this software or its code. By using, copying, changing or sharing it, you accept this and the terms of the license.
