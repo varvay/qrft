@@ -1,6 +1,6 @@
 import { GIFEncoder } from 'gifenc';
 import { qrcode } from 'qrcode-generator';
-import { fileFrames, frameCount } from './protocol.js';
+import { prepareFile } from './protocol.js';
 
 const QR_VERSION = 25;
 const ERROR_CORRECTION = 'L';
@@ -35,7 +35,7 @@ export function drawQr(bytes) {
 
 /** Turns a file into a GIF that loops forever, one QR code per GIF frame. */
 export async function encodeGif(file, { fps, onProgress }) {
-  const count = frameCount(file.size);
+  const { needed, total, frames } = await prepareFile(file);
   const gif = GIFEncoder({ auto: false });
   let blob = new Blob([], { type: 'image/gif' });
   let done = 0;
@@ -46,7 +46,7 @@ export async function encodeGif(file, { fps, onProgress }) {
   };
 
   gif.writeHeader();
-  for await (const frame of fileFrames(file)) {
+  for await (const frame of frames()) {
     const { pixels, size } = drawQr(frame);
     const first = done === 0;
     gif.writeFrame(pixels, size, size, {
@@ -58,7 +58,7 @@ export async function encodeGif(file, { fps, onProgress }) {
     });
     if (gif.bytesView().length > FLUSH_BYTES) flush();
     done++;
-    onProgress?.(done, count);
+    onProgress?.({ done, needed, total });
   }
   gif.finish();
   flush();

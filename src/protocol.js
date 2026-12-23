@@ -1,19 +1,27 @@
 // Every QR code carries one frame:
 //
-//   magic "QRF1" | transfer id | frame index | frame count | CRC-32 | payload
+//   magic "QRF2" | transfer id | chunk index | chunk count K | CRC-32 | chunk
 //
 // All integers are big-endian uint32. The CRC covers everything but itself.
-// Frame 0 holds the manifest (JSON: name, type, size, sha256). Frame n holds
-// the n-th chunk of the file. The transfer id is the start of the SHA-256.
+// The chunks together hold the manifest (JSON: name, type, size, sha256), its
+// length as a big-endian uint16 in front, the file, and zeros up to a full chunk.
+// Indexes from K on are recovery chunks, see fountain.js. The transfer id is the
+// start of the file's SHA-256.
 
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
+import { FountainDecoder, recoveryChunks } from './fountain.js';
 
-const MAGIC = 0x51524631; // "QRF1"
+const MAGIC = 0x51524632; // "QRF2"
 const HEADER_SIZE = 20;
 const FRAME_CAPACITY = 1273; // bytes in a version 25 QR code at error correction level L
 
-export const CHUNK_SIZE = FRAME_CAPACITY - HEADER_SIZE;
+// Whole 32-bit words, so that chunks can be mixed a word at a time.
+export const CHUNK_SIZE = (FRAME_CAPACITY - HEADER_SIZE) & ~3;
+
+// Recovery chunks per chunk. The reader stops as soon as it has enough, so a higher
+// value only makes the GIF larger. At 0.5 one loop is enough with a third missed.
+const RECOVERY_RATIO = 0.5;
 
 const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let i = 0; i < 8; i++) n = n & 1 ? (n >>> 1) ^ 0xedb88320 : n >>> 1;
@@ -42,16 +50,14 @@ export function buildFrame({ id, index, count, payload }) {
 
 /** Returns the frame, or null if the bytes are not an intact QRFT frame. */
 export function parseFrame(bytes) {
-  if (bytes.length < HEADER_SIZE) return null;
+  if (bytes.length !== HEADER_SIZE + CHUNK_SIZE) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint32(0) !== MAGIC) return null;
   const payload = bytes.slice(HEADER_SIZE);
   if (view.getUint32(16) !== crc32(bytes.subarray(0, 16), payload)) return null;
   const frame = { id: view.getUint32(4), index: view.getUint32(8), count: view.getUint32(12), payload };
-  return frame.index < frame.count ? frame : null;
+  return frame.count > 0 ? frame : null;
 }
-
-export const frameCount = (fileSize) => 1 + Math.ceil(fileSize / CHUNK_SIZE);
 
 async function hashBlob(blob) {
   const step = 4 * 1024 * 1024;
@@ -62,55 +68,109 @@ async function hashBlob(blob) {
   return bytesToHex(hash.digest());
 }
 
-/** Yields every frame of a file in order, reading one chunk at a time. */
-export async function* fileFrames(file) {
+/**
+ * Prepares a file for sending. `needed` is how many frames the reader has to catch,
+ * `total` how many there are, and `frames()` yields them all in order.
+ */
+export async function prepareFile(file) {
   const hash = await hashBlob(file);
-  const id = parseInt(hash.slice(0, 8), 16);
-  const count = frameCount(file.size);
   const manifest = { name: file.name, type: file.type, size: file.size, sha256: hash };
-  const payload = new TextEncoder().encode(JSON.stringify(manifest));
-  if (payload.length > CHUNK_SIZE) throw new Error('The file name is too long.');
-  yield buildFrame({ id, index: 0, count, payload });
-  for (let index = 1; index < count; index++) {
-    const chunk = file.slice((index - 1) * CHUNK_SIZE, index * CHUNK_SIZE);
-    yield buildFrame({ id, index, count, payload: new Uint8Array(await chunk.arrayBuffer()) });
+  const json = new TextEncoder().encode(JSON.stringify(manifest));
+  // The reader shows the name early, which needs the manifest to fit in one chunk.
+  if (json.length + 2 > CHUNK_SIZE) throw new Error('The file name is too long.');
+  const data = new Blob([Uint8Array.of(json.length >> 8, json.length & 0xff), json, file]);
+
+  const id = parseInt(hash.slice(0, 8), 16);
+  const needed = Math.ceil(data.size / CHUNK_SIZE);
+  const recovery = Math.ceil(needed * RECOVERY_RATIO);
+
+  async function readChunk(index) {
+    const chunk = new Uint8Array(CHUNK_SIZE);
+    chunk.set(new Uint8Array(await data.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE).arrayBuffer()));
+    return chunk;
   }
+  async function* frames() {
+    for (let index = 0; index < needed; index++) {
+      yield buildFrame({ id, index, count: needed, payload: await readChunk(index) });
+    }
+    let index = needed;
+    const readWords = async (i) => new Uint32Array((await readChunk(i)).buffer);
+    for await (const payload of recoveryChunks(needed, recovery, readWords)) {
+      yield buildFrame({ id, index: index++, count: needed, payload });
+    }
+  }
+  return { needed, total: needed + recovery, frames };
 }
 
-/** Collects frames in any order and rebuilds the file once all have arrived. */
+function parseManifest(chunk) {
+  const length = (chunk[0] << 8) | chunk[1];
+  return { end: 2 + length, ...JSON.parse(new TextDecoder().decode(chunk.subarray(2, 2 + length))) };
+}
+
+/** Collects frames in any order and rebuilds the file once enough have arrived. */
 export class Receiver {
   id = null;
-  count = 0;
-  received = 0;
+  needed = 0;
   manifest = null;
-  #payloads = [];
+  #decoder = null;
 
-  get complete() {
-    return this.count > 0 && this.received === this.count;
+  get received() {
+    return this.#decoder?.received ?? 0;
   }
 
-  /** Returns "new", "duplicate", or "other" for a frame of a different file. */
-  add(frame) {
-    if (this.id === null) {
-      this.id = frame.id;
-      this.count = frame.count;
-    } else if (frame.id !== this.id || frame.count !== this.count) {
-      return 'other';
+  get complete() {
+    return this.#decoder?.complete ?? false;
+  }
+
+  /** Returns false, and ignores the frame, if it belongs to a different file. */
+  add({ id, index, count, payload }) {
+    if (!this.#decoder) {
+      this.id = id;
+      this.needed = count;
+      this.#decoder = new FountainDecoder(count);
+    } else if (id !== this.id || count !== this.needed) {
+      return false;
     }
-    if (this.#payloads[frame.index]) return 'duplicate';
-    this.#payloads[frame.index] = frame.payload;
-    this.received++;
-    if (frame.index === 0) this.manifest = JSON.parse(new TextDecoder().decode(frame.payload));
-    return 'new';
+    this.#decoder.add(index, payload);
+    if (index === 0) this.manifest ??= parseManifest(payload);
+    return true;
   }
 
   /** Returns the file. Throws unless it is identical to the one that was sent. */
   async file() {
-    const { name, type, size, sha256: expected } = this.manifest;
-    const file = new File(this.#payloads.slice(1), name, { type });
+    const chunks = this.#decoder.result();
+    const { end, name, type, size, sha256: expected } = parseManifest(new Uint8Array(chunks[0].buffer));
+    const file = new File([new Blob(chunks).slice(end, end + size)], name, { type });
     if (file.size !== size || (await hashBlob(file)) !== expected) {
       throw new Error('The rebuilt file does not match the original.');
     }
     return file;
+  }
+}
+
+/** Estimates which share of the codes on screen the camera missed, from the gaps between them. */
+export class MissCounter {
+  shown = 0;
+  caught = 0;
+  #last = null;
+  #recent = [];
+
+  add(index) {
+    // The camera sees each code several times.
+    if (this.#recent.includes(index)) return;
+    this.#recent = [index, ...this.#recent].slice(0, 4);
+    this.caught++;
+    if (this.#last === null || index < this.#last - 4) {
+      this.shown++; // the first code, or the GIF started over
+    } else if (index < this.#last) {
+      return; // decoded out of order, so already counted as shown
+    } else {
+      this.shown += index - this.#last;
+    }
+    this.#last = index;
+  }
+
+  get missed() {
+    return this.shown ? Math.max(0, 1 - this.caught / this.shown) : 0;
   }
 }

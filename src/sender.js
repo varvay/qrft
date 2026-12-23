@@ -1,5 +1,4 @@
 import GifWorker from './gif.worker.js?worker&inline';
-import { frameCount } from './protocol.js';
 import { $, formatSize, formatTime, keepScreenOn } from './util.js';
 
 let worker = null;
@@ -29,11 +28,9 @@ function reset() {
 
 function createGif(file, fps) {
   reset();
-  const count = frameCount(file.size);
-  const summary = `${count} QR codes, ${formatTime(count / fps)} per loop`;
-  $('send-status').textContent = `Creating ${summary}…`;
-  $('send-progress').max = count;
-  $('send-progress').value = 0;
+  let summary = '';
+  $('send-status').textContent = 'Creating the GIF…';
+  $('send-progress').removeAttribute('value');
   $('send-progress').hidden = false;
 
   worker = new GifWorker();
@@ -41,7 +38,11 @@ function createGif(file, fps) {
   worker.onmessage = ({ data }) => {
     if (data.error) return fail(data.error);
     if (!data.gif) {
-      $('send-progress').value = data.done;
+      const { done, needed, total } = data.progress;
+      summary = `${total} QR codes, ${formatTime(total / fps)} per loop. The reader needs about ${needed} of them`;
+      $('send-status').textContent = `Creating ${summary}…`;
+      $('send-progress').max = total;
+      $('send-progress').value = done;
       return;
     }
     reset();

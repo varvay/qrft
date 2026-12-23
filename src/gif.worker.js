@@ -2,8 +2,8 @@ import { encodeGif } from './gif.js';
 
 onmessage = async ({ data: { file, fps } }) => {
   try {
-    const onProgress = (done, count) => {
-      if (done % 10 === 0) postMessage({ done, count });
+    const onProgress = (progress) => {
+      if (progress.done % 10 === 1) postMessage({ progress });
     };
     postMessage({ gif: await encodeGif(file, { fps, onProgress }) });
   } catch (error) {
