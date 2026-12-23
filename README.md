@@ -27,10 +27,6 @@ The frame format is described in [`src/protocol.js`](src/protocol.js).
 
 ## License
 
-[MIT](LICENSE). Libraries used by this project keep their own licenses.
+Copyright 2026 varvay. Licensed under the [Apache License 2.0](LICENSE). Libraries used by this project keep their own licenses.
 
-## Disclaimer
-
-QRFT is provided as is, without any warranty. You use it at your own risk, and you alone are responsible for what you transfer with it and for following every law, regulation and policy that applies to you, wherever you are.
-
-To the fullest extent the law allows, the authors are not liable for any damage, loss, misuse or unlawful use of this software or its code. By using, copying, changing or sharing it, you accept this and the terms of the license.
+You use this project at your own risk. The authors are not liable for damage, misuse or unlawful use, as far as the law allows: see sections 7 and 8 of the license. The app also asks everyone to accept its [terms of use](TERMS.md) before they start.
