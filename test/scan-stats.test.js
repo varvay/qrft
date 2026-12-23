@@ -3,7 +3,7 @@ import { ScanStats } from '../src/scan-stats.js';
 
 test('rates cover the time since the first readable image', () => {
   const stats = new ScanStats();
-  const two = [{ moduleSize: 4 }, { moduleSize: 6 }];
+  const two = [{}, {}];
   // Two seconds of aiming, then two seconds at 30 images per second with every other
   // one checked, and one in three of those unreadable.
   for (let i = 0; i < 60; i++) stats.image(i, i * (1000 / 30));
@@ -20,7 +20,7 @@ test('rates cover the time since the first readable image', () => {
   expect(summary.checkedRate).toBeCloseTo(15);
   expect(summary.readableShare).toBeCloseTo(2 / 3);
   expect(summary.codesPerImage).toBe(2);
-  expect(stats.totals()).toMatchObject({ codes: 40, moduleSizes: 200 });
+  expect(stats.totals()).toMatchObject({ codes: 40 });
   expect(summary.copyTime).toBe(70);
   expect(summary.readTime).toBe(40);
 });

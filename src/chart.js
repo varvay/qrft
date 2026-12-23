@@ -51,7 +51,7 @@ export function drawTimeline(container, timeline) {
 
   const time = html('p', 'chart-time');
   container.append(time);
-  const panels = MEASURES.filter(({ chart }) => chart !== false).map(({ key, name, unit, max }) => {
+  const panels = MEASURES.map(({ key, name, unit, max }) => {
     const title = unit ? `${name}, ${unit}` : name;
     const values = points.map((point) => point[key]);
     const top = max ?? roundUp(Math.max(...values.filter((value) => value !== null)));
