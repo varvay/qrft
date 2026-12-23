@@ -117,7 +117,7 @@ $('receive-camera').addEventListener('change', async ({ target }) => {
   if (!current) return;
   target.disabled = true;
   try {
-    const stream = await switchCamera(current.stream, target.value);
+    const stream = await switchCamera(current.stream, { id: target.value, name: target.selectedOptions[0].text });
     if (session !== current) return stream.getTracks().forEach((track) => track.stop());
     current.stream = stream;
     current.picker = new ImagePicker();
