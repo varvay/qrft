@@ -10,6 +10,11 @@ let wakeLock = null;
 const chosenFile = () => $('send-file').files[0];
 const chosenFps = () => Number($('send-fps').value);
 
+function chosenLayout() {
+  const [columns, rows] = $('send-layout').value.split('x').map(Number);
+  return { columns, rows };
+}
+
 $('send-form').addEventListener('submit', (event) => {
   event.preventDefault();
   showLive(chosenFile());
@@ -24,6 +29,9 @@ $('send-fps').addEventListener('change', () => {
   if (player) player.fps = chosenFps();
   else reset();
 });
+
+// A GIF always shows one code at a time.
+$('send-layout').addEventListener('change', () => player?.setLayout(chosenLayout()));
 
 $('send-stop').addEventListener('click', reset);
 $('send-fullscreen').addEventListener('click', () => $('send-stage').requestFullscreen());
@@ -72,7 +80,7 @@ function showLive(file) {
     $('send-status').textContent =
       `${file.name} (${formatSize(file.size)}). The reader needs about ${needed} QR codes. ` +
       'Keep this page open until the reader has the whole file.';
-    player = new LivePlayer($('send-live'), chosenFps(), (count) => worker.postMessage({ task: 'codes', count }));
+    player = new LivePlayer($('send-live'), chosenFps(), chosenLayout(), (count) => worker.postMessage({ task: 'codes', count }));
     showResult('live');
   });
   worker.postMessage({ task: 'live', file });

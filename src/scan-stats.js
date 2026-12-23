@@ -9,6 +9,7 @@ export class ScanStats {
   #now = 0;
   #firstImage = null;
   #lastImage = 0;
+  #codes = 0;
   #copyTime = 0;
   #readTime = 0;
 
@@ -20,14 +21,15 @@ export class ScanStats {
     this.#now = now;
   }
 
-  /** Counting starts with the first readable image, so aiming the camera is left out. */
-  result(readable, copyTime, readTime, now) {
+  /** `codes` is how many were read in one image. Counting starts with the first readable image, so aiming is left out. */
+  result(codes, copyTime, readTime, now) {
     if (this.#startedAt === null) {
-      if (readable) this.#startedAt = this.#now = now;
+      if (codes > 0) this.#startedAt = this.#now = now;
       return;
     }
     this.checked++;
-    if (readable) this.readable++;
+    if (codes > 0) this.readable++;
+    this.#codes += codes;
     this.#copyTime += copyTime;
     this.#readTime += readTime;
     this.#now = now;
@@ -41,6 +43,7 @@ export class ScanStats {
       cameraRate: (this.#lastImage - (this.#firstImage ?? 0)) / seconds,
       checkedRate: this.checked / seconds,
       readableShare: this.readable / this.checked,
+      codesPerImage: this.#codes / Math.max(1, this.readable),
       copyTime: this.#copyTime / this.checked,
       readTime: this.#readTime / this.checked,
     };

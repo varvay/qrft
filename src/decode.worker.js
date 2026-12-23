@@ -5,30 +5,32 @@ import { decodeImage } from './decode.js';
 // By default the library downloads its wasm from a CDN. Use the bundled copy.
 prepareZXingModule({ overrides: { locateFile: () => wasmUrl } });
 
-const MAX_SIDE = 1080; // pixels; about 8 per QR module when the code fills the view
+const MAX_LONG_SIDE = 1920; // pixels
 
 const canvas = new OffscreenCanvas(1, 1);
 const context = canvas.getContext('2d', { willReadFrequently: true });
 
-/** Copies the centre square of a camera image, a VideoFrame or an ImageBitmap. */
-function copySquare(image) {
-  const width = image.displayWidth ?? image.width;
-  const height = image.displayHeight ?? image.height;
-  const crop = Math.min(width, height);
-  const side = Math.min(crop, MAX_SIDE);
-  if (canvas.width !== side) canvas.width = canvas.height = side;
-  context.drawImage(image, (width - crop) / 2, (height - crop) / 2, crop, crop, 0, 0, side, side);
-  return context.getImageData(0, 0, side, side);
+/** Copies the pixels of a camera image, a VideoFrame or an ImageBitmap. */
+function copyPixels(image) {
+  const fullWidth = image.displayWidth ?? image.width;
+  const fullHeight = image.displayHeight ?? image.height;
+  const scale = Math.min(1, MAX_LONG_SIDE / Math.max(fullWidth, fullHeight));
+  const width = Math.round(fullWidth * scale);
+  const height = Math.round(fullHeight * scale);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  context.drawImage(image, 0, 0, width, height);
+  return context.getImageData(0, 0, width, height);
 }
 
 onmessage = async ({ data: image }) => {
   try {
     const startedAt = performance.now();
-    const pixels = copySquare(image);
+    const pixels = copyPixels(image);
     image.close(); // the camera has only a few buffers, so give this one back early
     const copiedAt = performance.now();
-    const frame = await decodeImage(pixels);
-    postMessage({ frame, copyTime: copiedAt - startedAt, readTime: performance.now() - copiedAt });
+    const frames = await decodeImage(pixels);
+    postMessage({ frames, copyTime: copiedAt - startedAt, readTime: performance.now() - copiedAt });
   } catch (error) {
     postMessage({ error: error.message });
   }

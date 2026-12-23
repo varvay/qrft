@@ -1,8 +1,10 @@
 import { readBarcodes } from 'zxing-wasm/reader';
 import { parseFrame } from './protocol.js';
 
-/** Finds a QRFT frame in an image. Returns null if there is no intact one. */
+const MAX_CODES = 6;
+
+/** Finds all intact QRFT frames in an image. */
 export async function decodeImage(image) {
-  const [code] = await readBarcodes(image, { formats: ['QRCode'], maxNumberOfSymbols: 1, tryInvert: false });
-  return code?.isValid ? parseFrame(code.bytes) : null;
+  const codes = await readBarcodes(image, { formats: ['QRCode'], maxNumberOfSymbols: MAX_CODES, tryInvert: false });
+  return codes.map((code) => (code.isValid ? parseFrame(code.bytes) : null)).filter((frame) => frame !== null);
 }

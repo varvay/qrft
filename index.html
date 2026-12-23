@@ -22,9 +22,17 @@
         <label>
           Speed
           <select id="send-fps">
-            <option value="5">5 QR codes per second</option>
-            <option value="10" selected>10 QR codes per second</option>
-            <option value="15">15 QR codes per second</option>
+            <option value="5">5 changes per second</option>
+            <option value="10" selected>10 changes per second</option>
+            <option value="15">15 changes per second</option>
+          </select>
+        </label>
+        <label>
+          Shown at once
+          <select id="send-layout">
+            <option value="1x1" selected>1 QR code</option>
+            <option value="2x1">2 side by side</option>
+            <option value="3x2">6, for sharp cameras</option>
           </select>
         </label>
         <button>Show QR codes</button>

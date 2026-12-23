@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "test": "vitest run",
-    "benchmark": "node benchmark/run.js"
+    "benchmark": "node benchmark/run.js",
+    "benchmark:reading": "node benchmark/reading.js"
   },
   "dependencies": {
     "@noble/hashes": "^2.5.1",
