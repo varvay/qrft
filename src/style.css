@@ -57,7 +57,8 @@ select {
 
 form button:not([type='button']),
 #receive-start,
-#receive-download {
+#receive-download,
+#terms-accept {
   color: #fff;
   background: #1a1a1a;
 }
@@ -177,4 +178,18 @@ progress {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+#terms {
+  max-width: 36rem;
+  border: 1px solid #1a1a1a;
+  border-radius: 0.375rem;
+}
+
+#terms h2 {
+  margin-top: 0;
+}
+
+#terms::backdrop {
+  background: #fff;
 }

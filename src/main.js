@@ -1,5 +1,6 @@
 import './sender.js';
 import { stopCamera } from './reader.js';
+import { askForAgreement } from './terms.js';
 
 function showPage() {
   const page = location.hash === '#receive' ? 'receive' : 'send';
@@ -12,3 +13,4 @@ function showPage() {
 
 addEventListener('hashchange', showPage);
 showPage();
+askForAgreement();
