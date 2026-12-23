@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ImagePicker } from '../src/image-picker.js';
+import { ImageCounter, ImagePicker } from '../src/image-picker.js';
 
 /** Shows images from `from` to `to` and returns the counts of those the picker wants. */
 function show(picker, from, to, codesIn) {
@@ -39,4 +39,18 @@ test('follows when the blended images shift', () => {
   show(picker, 300, 600, shifted);
   const wanted = show(picker, 600, 900, shifted);
   expect(wanted.filter((count) => count % 2 === 0)).toHaveLength(150);
+});
+
+test('learns a shifted pattern within a second', () => {
+  const picker = new ImagePicker();
+  show(picker, 0, 300, (count) => (count % 2 === 0 ? 0 : 5));
+  const shifted = (count) => (count % 2 === 1 ? 0 : 5);
+  show(picker, 300, 330, shifted);
+  expect(show(picker, 330, 360, shifted).filter((count) => count % 2 === 0)).toHaveLength(15);
+});
+
+test('counts images that the browser dropped', () => {
+  const counter = new ImageCounter(30);
+  const times = [0, 1, 2, 4, 5, 8].map((image, i) => 5000 + (image * 1000) / 30 + (i % 2) * 6);
+  expect(times.map((time) => counter.next(time))).toEqual([0, 1, 2, 4, 5, 8]);
 });

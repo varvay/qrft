@@ -157,8 +157,8 @@ export class Receiver {
 
 /** Estimates which share of the codes on screen the camera missed, from the gaps between them. */
 export class MissCounter {
-  // Images are read side by side, so codes can arrive a little out of order.
-  static #DISORDER = 12;
+  // Images are read side by side, and hard ones take long, so codes can arrive out of order.
+  static #DISORDER = 64;
   shown = 0;
   caught = 0;
   #last = null;

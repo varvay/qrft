@@ -46,7 +46,7 @@ export function describeImage({ data, width, height }) {
   };
 }
 
-/** Numbers the image's 3 x 2 regions along its long side, like 6 codes on screen. */
+/** Numbers the image's 3 x 2 regions along its long side, like 6 codes on screen. With 8, the middle ones share two. */
 export function regionOf({ x, y }, width, height) {
   const [long, short] = width >= height ? [x / width, y / height] : [y / height, x / width];
   return Math.min(2, Math.floor(3 * long)) + 3 * Math.min(1, Math.floor(2 * short));

@@ -3,7 +3,7 @@ import { regionOf } from './image-stats.js';
 import { parseFrame } from './protocol.js';
 import { QR_SIZE } from './qr.js';
 
-const MAX_CODES = 6;
+const MAX_CODES = 8;
 
 const OPTIONS = { formats: ['QRCode'], maxNumberOfSymbols: MAX_CODES, tryInvert: false };
 
