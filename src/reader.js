@@ -3,12 +3,10 @@ import { MissCounter, Receiver } from './protocol.js';
 import { ScanStats } from './scan-stats.js';
 import { $, formatSize, formatTime, keepScreenOn } from './util.js';
 
-const WORKERS = 2;
-const MAX_SIDE = 1080; // pixels; about 8 per QR module when the code fills the view
+// Each worker copies and reads one camera image at a time. Copying is the slow part on phones.
+const WORKERS = Math.min(4, Math.max(2, (navigator.hardwareConcurrency ?? 4) - 1));
 
 const video = $('receive-video');
-const canvas = document.createElement('canvas');
-const context = canvas.getContext('2d', { willReadFrequently: true });
 
 let session = null; // the camera, workers and frames of the running transfer
 let fileUrl = null;
@@ -60,7 +58,7 @@ async function start() {
       worker.idle = true;
       if (data.error) fail(current, `The QR reader failed: ${data.error}`);
       else {
-        current.stats.result(data.frame !== null, data.time, performance.now());
+        current.stats.result(data.frame !== null, data.copyTime, data.readTime, performance.now());
         if (data.frame) receive(current, data.frame);
       }
     };
@@ -95,18 +93,18 @@ function nextVideoFrame(current) {
   else requestAnimationFrame(again);
 }
 
-function scan(current) {
+async function scan(current) {
   const worker = current.workers.find((candidate) => candidate.idle);
-  const { videoWidth: width, videoHeight: height } = video;
-  if (session !== current || !worker || !width) return;
-  current.size = `${width}×${height}`;
-  const crop = Math.min(width, height);
-  const side = Math.min(crop, MAX_SIDE);
-  if (canvas.width !== side) canvas.width = canvas.height = side;
-  context.drawImage(video, (width - crop) / 2, (height - crop) / 2, crop, crop, 0, 0, side, side);
-  const image = context.getImageData(0, 0, side, side);
+  if (session !== current || !worker || !video.videoWidth) return;
+  current.size = `${video.videoWidth}×${video.videoHeight}`;
   worker.idle = false;
-  worker.postMessage(image, [image.data.buffer]);
+  try {
+    // Both only refer to the image. Its pixels are copied in the worker.
+    const image = window.VideoFrame ? new VideoFrame(video) : await createImageBitmap(video);
+    worker.postMessage(image, [image]);
+  } catch {
+    worker.idle = true; // no image right now, for example while the camera turns; try the next one
+  }
 }
 
 function receive(current, frame) {
@@ -131,10 +129,10 @@ function receive(current, frame) {
 function showDetails({ stats, size }) {
   const summary = stats.summary();
   if (!summary) return;
-  const { cameraRate, checkedRate, readableShare, decodeTime } = summary;
+  const { cameraRate, checkedRate, readableShare, copyTime, readTime } = summary;
   $('receive-details').textContent =
     `Camera: ${size}, ${cameraRate.toFixed(0)} images per second. ` +
-    `Checked: ${checkedRate.toFixed(0)} per second, ${decodeTime.toFixed(0)} ms each. ` +
+    `Checked: ${checkedRate.toFixed(0)} per second, ${copyTime.toFixed(0)} ms to copy and ${readTime.toFixed(0)} ms to read each. ` +
     `Readable: ${percent(readableShare)}.`;
   $('receive-details').hidden = false;
 }
