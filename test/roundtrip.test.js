@@ -66,6 +66,21 @@ describe('frames', () => {
 });
 
 describe('receiver', () => {
+  test('needs hardly more codes than the file has, up to the very end', async () => {
+    const file = makeFile(5_000_000);
+    const { needed, liveFrames } = await prepareFile(file);
+    const receiver = new Receiver();
+    let caught = 0;
+    for await (const bytes of liveFrames()) {
+      if (Math.random() < 0.5) continue;
+      receiver.add(parseFrame(bytes));
+      caught++;
+      if (receiver.complete) break;
+    }
+    expect(caught).toBeLessThan(1.02 * needed);
+    expect(Buffer.compare(await bytesOf(await receiver.file()), await bytesOf(file))).toBe(0);
+  });
+
   // 2,000,000 bytes take more than one block.
   test.each([100, 5000, 100_000, 2_000_000])('rebuilds %i bytes when a quarter of the codes is missed', async (size) => {
     const file = makeFile(size);

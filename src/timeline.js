@@ -1,14 +1,19 @@
 import { CHUNK_SIZE } from './protocol.js';
 
-/** What the reader charts, in this order. */
+/** What the reader measures. The first ones are charted, the others are only in the CSV. */
 export const MEASURES = [
   { key: 'speed', name: 'Speed', unit: 'KB/s' },
   { key: 'missed', name: 'Missed codes', unit: '%', max: 100 },
   { key: 'camera', name: 'Camera', unit: 'images/s' },
   { key: 'checked', name: 'Checked', unit: 'images/s' },
   { key: 'readable', name: 'Readable images', unit: '%', max: 100 },
+  { key: 'codes', name: 'Codes per readable image', unit: '' },
   { key: 'copy', name: 'Copying an image', unit: 'ms' },
   { key: 'read', name: 'Reading an image', unit: 'ms' },
+  { key: 'moduleSize', name: 'QR module size', unit: 'pixels', chart: false },
+  { key: 'focusDistance', name: 'Focus distance', unit: 'm', chart: false },
+  { key: 'exposureTime', name: 'Exposure time', unit: '0.1 ms', chart: false },
+  { key: 'iso', name: 'ISO', unit: '', chart: false },
 ];
 
 const ratio = (part, whole) => (whole > 0 ? part / whole : null);
@@ -41,6 +46,11 @@ export class Timeline {
         readable: percent(ratio(change('readable'), change('checked'))),
         copy: ratio(change('copyTime'), change('checked')),
         read: ratio(change('readTime'), change('checked')),
+        codes: ratio(change('codes'), change('readable')),
+        moduleSize: ratio(change('moduleSizes'), change('codes')),
+        focusDistance: to.focusDistance,
+        exposureTime: to.exposureTime,
+        iso: to.iso,
       });
     }
     return points;
@@ -48,9 +58,9 @@ export class Timeline {
 
   /** One line per second. */
   csv() {
-    const header = ['Seconds', ...MEASURES.map(({ name, unit }) => `${name} (${unit})`)];
+    const header = ['Seconds', ...MEASURES.map(({ name, unit }) => (unit ? `${name} (${unit})` : name))];
     const rows = this.points().map((point) =>
-      ['seconds', ...MEASURES.map(({ key }) => key)].map((key) => point[key]?.toFixed(1) ?? ''),
+      ['seconds', ...MEASURES.map(({ key }) => key)].map((key) => point[key]?.toFixed(key === 'focusDistance' ? 3 : 1) ?? ''),
     );
     return [header, ...rows].map((row) => row.join(',')).join('\n') + '\n';
   }

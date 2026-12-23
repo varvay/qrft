@@ -25,13 +25,13 @@ The file it sends is [`data/random-1mb.bin`](data/random-1mb.bin), made by `node
 | 1 MB | none missed | 53 s | 53 s | 0% | 0% | 0% |
 | 1 MB | 10% missed | 60 s | 60 s | 0% | 0% | 0% |
 | 1 MB | 30% missed | 76 s | 76 s | 0% | 0% | 0% |
-| 1 MB | 42% missed | 108 s | 93 s | 15% | 18% | 0% |
-| 1 MB | 10% missed, and 10 s of every minute | 80 s | 80 s | 0% | 0% | 1% |
-| 13.4 MB | none missed | 11.9 min | 11.9 min | 0% | 0% | 0% |
-| 13.4 MB | 10% missed | 13.5 min | 13.5 min | 0% | 2% | 2% |
-| 13.4 MB | 30% missed | 17.3 min | 17.3 min | 0% | 2% | 2% |
-| 13.4 MB | 42% missed | 25.4 min | 21.2 min | 16% | 23% | 3% |
-| 13.4 MB | 10% missed, and 10 s of every minute | 16.2 min | 16.2 min | 0% | 1% | 1% |
+| 1 MB | 42% missed | 108 s | 93 s | 14% | 18% | 0% |
+| 1 MB | 10% missed, and 10 s of every minute | 80 s | 80 s | 0% | 0% | 0% |
+| 13.4 MB | none missed | 12.0 min | 12.0 min | 0% | 1% | 1% |
+| 13.4 MB | 10% missed | 13.2 min | 13.2 min | 0% | 0% | 0% |
+| 13.4 MB | 30% missed | 17.0 min | 17.0 min | 0% | 0% | 0% |
+| 13.4 MB | 42% missed | 24.6 min | 20.6 min | 16% | 19% | 0% |
+| 13.4 MB | 10% missed, and 10 s of every minute | 15.9 min | 15.9 min | 0% | 0% | 0% |
 
 ## Several codes at once
 

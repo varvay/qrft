@@ -1,6 +1,6 @@
 // Every QR code carries one frame:
 //
-//   magic "QRF2" | transfer id | chunk index | chunk count K | CRC-32 | chunk
+//   magic "QRF3" | transfer id | chunk index | chunk count K | CRC-32 | chunk
 //
 // All integers are big-endian uint32. The CRC covers everything but itself.
 // The chunks together hold the manifest (JSON: name, type, size, sha256), its
@@ -12,7 +12,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { endlessRecoveryChunks, FountainDecoder, readAhead, recoveryChunks } from './fountain.js';
 
-const MAGIC = 0x51524632; // "QRF2"
+const MAGIC = 0x51524633; // "QRF3"
 const HEADER_SIZE = 20;
 const FRAME_CAPACITY = 1273; // bytes in a version 25 QR code at error correction level L
 
@@ -145,7 +145,7 @@ export class Receiver {
 
   /** Returns the file. Throws unless it is identical to the one that was sent. */
   async file() {
-    const chunks = this.#decoder.result();
+    const chunks = await this.#decoder.result();
     const { end, name, type, size, sha256: expected } = parseManifest(new Uint8Array(chunks[0].buffer));
     const file = new File([new Blob(chunks).slice(end, end + size)], name, { type });
     if (file.size !== size || (await hashBlob(file)) !== expected) {
