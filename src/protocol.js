@@ -10,7 +10,7 @@
 
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { FountainDecoder, readAhead, recoveryChunks } from './fountain.js';
+import { endlessRecoveryChunks, FountainDecoder, readAhead, recoveryChunks } from './fountain.js';
 
 const MAGIC = 0x51524632; // "QRF2"
 const HEADER_SIZE = 20;
@@ -19,7 +19,7 @@ const FRAME_CAPACITY = 1273; // bytes in a version 25 QR code at error correctio
 // Whole 32-bit words, so that chunks can be mixed a word at a time.
 export const CHUNK_SIZE = (FRAME_CAPACITY - HEADER_SIZE) & ~3;
 
-// Recovery chunks per chunk. The reader stops as soon as it has enough, so a higher
+// Recovery chunks per chunk in a GIF. The reader stops as soon as it has enough, so a higher
 // value only makes the GIF larger. At 0.5 one loop is enough with a third missed.
 const RECOVERY_RATIO = 0.5;
 
@@ -70,7 +70,8 @@ async function hashBlob(blob) {
 
 /**
  * Prepares a file for sending. `needed` is how many frames the reader has to catch,
- * `total` how many there are, and `frames()` yields them all in order.
+ * `frames()` yields the `total` frames of a GIF, and `liveFrames()` never ends: after
+ * the file itself it keeps making new recovery frames, so none is ever repeated.
  */
 export async function prepareFile(file) {
   const hash = await hashBlob(file);
@@ -89,17 +90,23 @@ export async function prepareFile(file) {
     chunk.set(new Uint8Array(await data.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE).arrayBuffer()));
     return chunk;
   }
-  async function* frames() {
+  const readWords = async (index) => new Uint32Array((await readChunk(index)).buffer);
+
+  async function* withRecovery(recoveryPayloads) {
     let index = 0;
     for await (const payload of readAhead(needed, readChunk)) {
       yield buildFrame({ id, index: index++, count: needed, payload });
     }
-    const readWords = async (i) => new Uint32Array((await readChunk(i)).buffer);
-    for await (const payload of recoveryChunks(needed, recovery, readWords)) {
+    for await (const payload of recoveryPayloads) {
       yield buildFrame({ id, index: index++, count: needed, payload });
     }
   }
-  return { needed, total: needed + recovery, frames };
+  return {
+    needed,
+    total: needed + recovery,
+    frames: () => withRecovery(recoveryChunks(needed, recovery, readWords)),
+    liveFrames: () => withRecovery(endlessRecoveryChunks(needed, readWords)),
+  };
 }
 
 function parseManifest(chunk) {

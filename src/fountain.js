@@ -47,31 +47,55 @@ export async function* readAhead(count, read) {
 }
 
 /**
- * Yields `count` recovery chunks. `readChunk(i)` returns chunk i as a Uint32Array.
- * Works through one block at a time, so only that block is held in memory.
+ * Mixes recovery chunks `from` to `from + count - 1` and returns a function that reads
+ * one. Works through one block at a time, so only that block is held in memory.
  */
-export async function* recoveryChunks(chunks, count, readChunk) {
+async function mixRecovery(chunks, from, count, readChunk) {
   const blocks = blockCount(chunks);
-  const finished = []; // one Blob of recovery chunks per block
+  const mixed = []; // one Blob of recovery chunks per block
   let chunkBytes = 0;
   for (let block = 0; block < blocks; block++) {
     const data = [];
     const length = blockLength(chunks, block);
     for await (const chunk of readAhead(length, (i) => readChunk(block + i * blocks))) data.push(chunk);
-    const mixed = [];
-    for (let number = block; number < count; number += blocks) {
-      const mask = recoveryMask(number, data.length);
+    const sums = [];
+    for (let i = block; i < count; i += blocks) {
+      const mask = recoveryMask(from + i, data.length);
       const sum = new Uint32Array(data[0].length);
-      for (let i = 0; i < data.length; i++) if (hasBit(mask, i)) xor(sum, data[i]);
-      mixed.push(sum);
+      for (let j = 0; j < data.length; j++) if (hasBit(mask, j)) xor(sum, data[j]);
+      sums.push(sum);
     }
     chunkBytes = data[0].byteLength;
-    finished.push(new Blob(mixed));
+    mixed.push(new Blob(sums));
   }
-  yield* readAhead(count, async (number) => {
-    const at = Math.floor(number / blocks) * chunkBytes;
-    return new Uint8Array(await finished[number % blocks].slice(at, at + chunkBytes).arrayBuffer());
-  });
+  return async (i) => {
+    const at = Math.floor(i / blocks) * chunkBytes;
+    return new Uint8Array(await mixed[i % blocks].slice(at, at + chunkBytes).arrayBuffer());
+  };
+}
+
+/** Yields `count` recovery chunks. `readChunk(i)` returns chunk i as a Uint32Array. */
+export async function* recoveryChunks(chunks, count, readChunk) {
+  yield* readAhead(count, await mixRecovery(chunks, 0, count, readChunk));
+}
+
+/**
+ * Yields new recovery chunks forever. Mixes them in batches, each while the one before
+ * is in use. The first starts right away, so call this before the chunks are needed.
+ */
+export function endlessRecoveryChunks(chunks, readChunk) {
+  const blocks = blockCount(chunks);
+  const batch = Math.ceil(Math.max(chunks / 2, 256) / blocks) * blocks; // the same share of each block
+  let next = mixRecovery(chunks, 0, batch, readChunk);
+  next.catch(() => {}); // reported when the batch is used
+  return (async function* () {
+    for (let from = batch; ; from += batch) {
+      const read = await next;
+      next = mixRecovery(chunks, from, batch, readChunk);
+      next.catch(() => {});
+      yield* readAhead(batch, read);
+    }
+  })();
 }
 
 /** Solves one block by Gaussian elimination, one chunk at a time as they arrive. */

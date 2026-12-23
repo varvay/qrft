@@ -82,6 +82,24 @@ describe('receiver', () => {
     expect(await bytesOf(await receiver.file())).toEqual(await bytesOf(file));
   });
 
+  test('rebuilds a file from live codes alone, after joining late', async () => {
+    const file = makeFile(100_000);
+    const { needed, liveFrames } = await prepareFile(file);
+    const receiver = new Receiver();
+    let shown = 0;
+    const indexes = new Set();
+    for await (const bytes of liveFrames()) {
+      const frame = parseFrame(bytes);
+      indexes.add(frame.index);
+      // Miss the whole file, then go far enough to need several batches of recovery codes.
+      if (shown++ >= needed + 700) receiver.add(frame);
+      if (receiver.complete) break;
+    }
+    expect(indexes.size).toBe(shown);
+    expect(shown).toBeLessThan(2 * needed + 700 + 15);
+    expect(await bytesOf(await receiver.file())).toEqual(await bytesOf(file));
+  });
+
   test('accepts frames in any order, with repeats', async () => {
     const file = makeFile(10_000);
     const frames = (await framesOf(file)).reverse();
