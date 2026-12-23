@@ -5,6 +5,8 @@ import { ScanStats } from './scan-stats.js';
 import { Timeline } from './timeline.js';
 import { $, formatSize, formatTime, keepScreenOn } from './util.js';
 
+const SILENCE = 10; // seconds without a QR code before the reader warns
+
 // Each worker copies and reads one camera image at a time. Copying is the slow part on phones.
 const WORKERS = Math.min(4, Math.max(2, (navigator.hardwareConcurrency ?? 4) - 1));
 
@@ -29,7 +31,7 @@ async function start() {
   $('receive-stop').hidden = false;
   setStatus('Starting the camera…');
 
-  const current = { receiver: new Receiver(), misses: new MissCounter(), stats: new ScanStats(), startedAt: 0, images: 0, workers: [], stream: null, wakeLock: null, timer: 0 };
+  const current = { receiver: new Receiver(), misses: new MissCounter(), stats: new ScanStats(), startedAt: 0, lastCodeAt: 0, silent: false, images: 0, workers: [], stream: null, wakeLock: null, timer: 0 };
   session = current;
   timeline = new Timeline();
   clearSelection();
@@ -52,10 +54,7 @@ async function start() {
 
   video.hidden = false;
   setStatus('Point the camera at the QR codes so they fill the picture. If they are side by side, hold the phone sideways.');
-  keepScreenOn().then((lock) => {
-    if (session === current) current.wakeLock = lock;
-    else lock?.release();
-  });
+  current.wakeLock = keepScreenOn();
 
   for (let i = 0; i < WORKERS; i++) {
     const worker = new DecodeWorker();
@@ -65,7 +64,7 @@ async function start() {
       worker.idle = true;
       if (data.error) fail(current, `The QR reader failed: ${data.error}`);
       else {
-        current.stats.result(data.frames.length, data.copyTime, data.readTime, performance.now());
+        current.stats.result(data.frames, data.copyTime, data.readTime, performance.now());
         for (const frame of data.frames) receive(current, frame);
       }
     };
@@ -76,11 +75,27 @@ async function start() {
 }
 
 /** Adds the current totals to the timeline, and redraws it every few seconds. */
-function record({ receiver, misses, stats, startedAt }) {
+function record(current) {
+  const { receiver, misses, stats, startedAt } = current;
   if (!startedAt) return;
   const seconds = (performance.now() - startedAt) / 1000;
-  timeline.add({ seconds, received: receiver.received, caught: misses.caught, shown: misses.shown, ...stats.totals() });
+  timeline.add({ seconds, received: receiver.received, caught: misses.caught, shown: misses.shown, ...stats.totals(), ...cameraSettings(current) });
+  warnIfSilent(current);
   if (Math.round(seconds) % 5 === 0) showTimeline();
+}
+
+/** What the camera is doing, as far as the browser tells. It may explain unreadable codes. */
+function cameraSettings({ stream }) {
+  const { focusDistance, exposureTime, iso } = stream?.getVideoTracks()[0]?.getSettings() ?? {};
+  return { focusDistance, exposureTime, iso };
+}
+
+function warnIfSilent(current) {
+  const seconds = Math.round((performance.now() - current.lastCodeAt) / 1000);
+  if (seconds < SILENCE || current.receiver.complete) return;
+  setStatus(`No QR codes for ${formatTime(seconds)}. Check that the sending screen is on and in view. The scan goes on from where it was.`);
+  if (!current.silent) navigator.vibrate?.([300, 200, 300]);
+  current.silent = true;
 }
 
 function showTimeline() {
@@ -150,6 +165,8 @@ function receive(current, frame) {
     return;
   }
   current.startedAt ||= performance.now();
+  current.lastCodeAt = performance.now();
+  current.silent = false;
   misses.add(frame.index);
   const { received, needed, manifest } = receiver;
   $('receive-progress').hidden = false;
@@ -178,7 +195,7 @@ async function finish({ receiver, misses, startedAt }) {
   const time = formatTime((performance.now() - startedAt) / 1000);
   stopCamera();
   $('receive-start').textContent = 'Receive another file';
-  setStatus('Checking the file…');
+  setStatus('Putting the file together…');
   try {
     const file = await receiver.file();
     fileUrl = URL.createObjectURL(file);

@@ -67,10 +67,8 @@ function showResult(kind) {
   $('send-result').hidden = false;
   for (const id of ['send-live', 'send-stop']) $(id).hidden = kind !== 'live';
   for (const id of ['send-gif', 'send-download']) $(id).hidden = kind !== 'gif';
-  const current = worker;
-  keepScreenOn().then((lock) => {
-    if (worker === current) wakeLock = lock;
-    else lock?.release();
+  wakeLock = keepScreenOn(() => {
+    $('send-status').textContent += ' This browser can’t keep the screen on, so turn off sleep in the system settings.';
   });
 }
 
@@ -79,7 +77,7 @@ function showLive(file) {
     if (codes) return player.add(codes);
     $('send-status').textContent =
       `${file.name} (${formatSize(file.size)}). The reader needs about ${needed} QR codes. ` +
-      'Keep this page open until the reader has the whole file.';
+      'Keep this page open and in front until the reader has the whole file.';
     player = new LivePlayer($('send-live'), chosenFps(), chosenLayout(), (count) => worker.postMessage({ task: 'codes', count }));
     showResult('live');
   });

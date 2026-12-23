@@ -51,7 +51,8 @@ export function drawTimeline(container, timeline) {
 
   const time = html('p', 'chart-time');
   container.append(time);
-  const panels = MEASURES.map(({ key, name, unit, max }) => {
+  const panels = MEASURES.filter(({ chart }) => chart !== false).map(({ key, name, unit, max }) => {
+    const title = unit ? `${name}, ${unit}` : name;
     const values = points.map((point) => point[key]);
     const top = max ?? roundUp(Math.max(...values.filter((value) => value !== null)));
     const y = (value) => PAD + (1 - value / top) * (HEIGHT - 2 * PAD);
@@ -59,9 +60,9 @@ export function drawTimeline(container, timeline) {
     const summary = `${format(average(values.slice(0, edge)))} → ${format(average(values.slice(-edge)))}`;
     const label = html('span', 'chart-value');
     const heading = html('p', 'chart-heading');
-    heading.append(html('span', '', `${name}, ${unit}`), label);
+    heading.append(html('span', '', title), label);
 
-    const plot = svg('svg', { width, height: HEIGHT, role: 'img', 'aria-label': `${name}, ${unit}: ${summary}` });
+    const plot = svg('svg', { width, height: HEIGHT, role: 'img', 'aria-label': `${title}: ${summary}` });
     for (const tick of [0, top]) {
       plot.append(svg('line', { class: 'chart-grid', x1: LEFT, x2: width - PAD, y1: y(tick), y2: y(tick) }));
       const text = svg('text', { class: 'chart-tick', x: LEFT - 6, y: y(tick) + 4 });

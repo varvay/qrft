@@ -10,6 +10,7 @@ export class ScanStats {
   #firstImage = null;
   #lastImage = 0;
   #codes = 0;
+  #moduleSizes = 0;
   #copyTime = 0;
   #readTime = 0;
 
@@ -21,15 +22,16 @@ export class ScanStats {
     this.#now = now;
   }
 
-  /** `codes` is how many were read in one image. Counting starts with the first readable image, so aiming is left out. */
-  result(codes, copyTime, readTime, now) {
+  /** `frames` are those read in one image. Counting starts with the first readable image, so aiming is left out. */
+  result(frames, copyTime, readTime, now) {
     if (this.#startedAt === null) {
-      if (codes > 0) this.#startedAt = this.#now = now;
+      if (frames.length > 0) this.#startedAt = this.#now = now;
       return;
     }
     this.checked++;
-    if (codes > 0) this.readable++;
-    this.#codes += codes;
+    if (frames.length > 0) this.readable++;
+    this.#codes += frames.length;
+    for (const { moduleSize } of frames) this.#moduleSizes += moduleSize;
     this.#copyTime += copyTime;
     this.#readTime += readTime;
     this.#now = now;
@@ -41,6 +43,8 @@ export class ScanStats {
       images: this.#lastImage - (this.#firstImage ?? 0),
       checked: this.checked,
       readable: this.readable,
+      codes: this.#codes,
+      moduleSizes: this.#moduleSizes,
       copyTime: this.#copyTime,
       readTime: this.#readTime,
     };
