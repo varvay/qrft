@@ -21,6 +21,6 @@ Open the printed HTTPS address on each device and accept the certificate warning
 npm test
 ```
 
-`npm run benchmark` compares transfer times, see [`benchmark/`](benchmark/README.md).
+`npm run benchmark` compares transfer times and `npm run benchmark:reading` tests several codes at once, see [`benchmark/`](benchmark/README.md).
 
 The frame format is described in [`src/protocol.js`](src/protocol.js).

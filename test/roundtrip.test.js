@@ -25,7 +25,7 @@ async function framesInGif(blob) {
   for (let i = 0; i < gif.numFrames(); i++) {
     const data = new Uint8ClampedArray(gif.width * gif.height * 4);
     gif.decodeAndBlitFrameRGBA(i, data);
-    frames.push(await decodeImage({ data, width: gif.width, height: gif.height, colorSpace: 'srgb' }));
+    frames.push(...(await decodeImage({ data, width: gif.width, height: gif.height, colorSpace: 'srgb' })));
   }
   return { gif, frames };
 }
@@ -134,8 +134,9 @@ describe('receiver', () => {
 
 test('missed codes are counted', () => {
   const misses = new MissCounter();
-  // 2 and 5 are missed, 4 and 3 arrive swapped, then the GIF starts over.
-  for (const index of [0, 0, 1, 1, 4, 3, 4, 6, 7, 8, 9, 0, 1]) misses.add(index);
-  expect(misses.shown).toBe(12);
-  expect(misses.caught).toBe(10);
+  // 2 and 5 are missed, 4 and 3 arrive swapped, then the GIF starts over after 49.
+  const rest = Array.from({ length: 44 }, (_, i) => i + 6);
+  for (const index of [0, 0, 1, 1, 4, 3, 4, ...rest, 0, 1]) misses.add(index);
+  expect(misses.shown).toBe(52);
+  expect(misses.caught).toBe(50);
 });

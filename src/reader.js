@@ -44,7 +44,7 @@ async function start() {
   }
 
   video.hidden = false;
-  setStatus('Point the camera at the QR codes so they fill the square.');
+  setStatus('Point the camera at the QR codes so they fill the picture. If they are side by side, hold the phone sideways.');
   keepScreenOn().then((lock) => {
     if (session === current) current.wakeLock = lock;
     else lock?.release();
@@ -58,8 +58,8 @@ async function start() {
       worker.idle = true;
       if (data.error) fail(current, `The QR reader failed: ${data.error}`);
       else {
-        current.stats.result(data.frame !== null, data.copyTime, data.readTime, performance.now());
-        if (data.frame) receive(current, data.frame);
+        current.stats.result(data.frames.length, data.copyTime, data.readTime, performance.now());
+        for (const frame of data.frames) receive(current, frame);
       }
     };
     current.workers.push(worker);
@@ -129,11 +129,11 @@ function receive(current, frame) {
 function showDetails({ stats, size }) {
   const summary = stats.summary();
   if (!summary) return;
-  const { cameraRate, checkedRate, readableShare, copyTime, readTime } = summary;
+  const { cameraRate, checkedRate, readableShare, codesPerImage, copyTime, readTime } = summary;
   $('receive-details').textContent =
     `Camera: ${size}, ${cameraRate.toFixed(0)} images per second. ` +
     `Checked: ${checkedRate.toFixed(0)} per second, ${copyTime.toFixed(0)} ms to copy and ${readTime.toFixed(0)} ms to read each. ` +
-    `Readable: ${percent(readableShare)}.`;
+    `Readable: ${percent(readableShare)}, with ${codesPerImage.toFixed(1)} codes each.`;
   $('receive-details').hidden = false;
 }
 

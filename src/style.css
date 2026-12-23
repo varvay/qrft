@@ -85,22 +85,31 @@ progress {
   image-rendering: pixelated;
 }
 
+/* Wide grids may use the whole window, not just the text column. */
+#send-live {
+  position: relative;
+  left: 50%;
+  width: auto;
+  max-width: calc(100vw - 2rem);
+  height: 85vh;
+  object-fit: contain;
+  transform: translateX(-50%);
+}
+
 #send-stage:fullscreen {
   background: #fff;
 }
 
 #send-stage:fullscreen > * {
   width: 100%;
+  max-width: none;
   height: 100%;
   object-fit: contain;
 }
 
-/* The reader only looks at the centre square, so that is all we show. */
 #receive-video {
   display: block;
-  width: min(100%, 75vh);
-  margin: 0 auto;
-  aspect-ratio: 1;
-  object-fit: cover;
+  width: 100%;
+  max-height: 75vh;
   background: #000;
 }

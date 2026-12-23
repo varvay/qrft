@@ -157,17 +157,18 @@ export class Receiver {
 
 /** Estimates which share of the codes on screen the camera missed, from the gaps between them. */
 export class MissCounter {
+  // Images are read side by side, so codes can arrive a little out of order.
+  static #DISORDER = 12;
   shown = 0;
   caught = 0;
   #last = null;
   #recent = [];
 
   add(index) {
-    // The camera sees each code several times.
-    if (this.#recent.includes(index)) return;
-    this.#recent = [index, ...this.#recent].slice(0, 4);
+    if (this.#recent.includes(index)) return; // the camera sees each code several times
+    this.#recent = [index, ...this.#recent].slice(0, 2 * MissCounter.#DISORDER);
     this.caught++;
-    if (this.#last === null || index < this.#last - 4) {
+    if (this.#last === null || index < this.#last - MissCounter.#DISORDER) {
       this.shown++; // the first code, or the GIF started over
     } else if (index < this.#last) {
       return; // decoded out of order, so already counted as shown
